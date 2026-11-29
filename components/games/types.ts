@@ -13,6 +13,8 @@ export interface PlayerProps<C, A> {
   timeUp: boolean;
   onFinish: (answers: A) => void;
   onProgress?: (done: number, total: number) => void;
+  /** Takes seconds off the whole-game time limit, e.g. for a wrong answer. Does nothing without a limit. */
+  onPenalty?: (seconds: number) => void;
 }
 
 export interface EditorProps<C> {

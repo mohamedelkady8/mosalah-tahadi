@@ -8,6 +8,7 @@ export const GAME_TYPES = [
   'classify',
   'word_search',
   'puzzle',
+  'escape',
 ] as const;
 
 export type GameType = (typeof GAME_TYPES)[number];

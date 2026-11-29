@@ -1,5 +1,6 @@
 import type { GameDef } from './def';
 import { classifyDef } from './defs/classify';
+import { escapeDef } from './defs/escape';
 import { fillBlankDef } from './defs/fillBlank';
 import { matchingDef } from './defs/matching';
 import { mcqDef } from './defs/mcq';
@@ -24,6 +25,7 @@ export const GAME_DEFS: Record<GameType, AnyGameDef> = {
   classify: classifyDef,
   word_search: wordSearchDef,
   puzzle: puzzleDef,
+  escape: escapeDef,
 };
 
 export const GAME_TYPE_LIST = GAME_TYPES.map((t) => GAME_DEFS[t]);
@@ -41,10 +43,12 @@ const PATH_NOUNS: Record<string, string> = {
   buckets: 'المجموعة',
   words: 'الكلمة',
   distractors: 'الكلمة الزيادة',
+  locks: 'القفل',
 };
 
 function describePath(type: GameType, path: PropertyKey[]): string {
   const parts: string[] = [];
+  if (path[0] === 'door') parts.push('قفل الباب');
   for (let i = 0; i < path.length - 1; i++) {
     const key = path[i];
     const next = path[i + 1];

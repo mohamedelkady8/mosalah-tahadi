@@ -119,6 +119,14 @@ const TYPE_PATHS: Record<string, React.ReactNode> = {
       <path d="M14 8.5 C14 5.5 16 4 19 4 M17 2 L19.2 4 L17 6" />
     </>
   ),
+  escape: (
+    <>
+      <path d="M5 21 V5 C5 3.9 5.9 3 7 3 H15 C16.1 3 17 3.9 17 5 V21" />
+      <path d="M3 21 H21" />
+      <circle cx="13.5" cy="12" r="1.2" fill="currentColor" />
+      <path d="M19.5 9 V15 M17.5 13 L19.5 15 L21.5 13" />
+    </>
+  ),
 };
 
 export function GameTypeIcon({ type, size = 24, ...rest }: IconProps & { type: string }) {

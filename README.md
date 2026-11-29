@@ -4,7 +4,7 @@ An Arabic-language site for Mr. Salah's team and students, built with Next.js 15
 
 - Student accounts (phone number or email) with a grade (المرحلة) and a track (الشعبة: بكالوريا / ثانوية عامة).
 - A wheel as the student's home: after signing up or logging in, the student spins it and it picks one of six sections for them: مسابقات، ألعاب، ع السريع، نصايح، فيديوهات تحفيزية، سؤال اليوم.
-- 9 game types: multiple choice, true/false, matching, memory cards, sentence scramble, fill in the blank, classify, word search, and ركّبها (a picture puzzle where students swap pieces until the image is whole).
+- 10 game types: multiple choice, true/false, matching, memory cards, sentence scramble, fill in the blank, classify, word search, ركّبها (a picture puzzle where students swap pieces until the image is whole), and غرفة الهروب (a locked room: every object opens with a question, and each mistake takes time off the clock).
 - Points, a weekly and all-time leaderboard per grade and track, badges and attempt history.
 - An admin dashboard to manage every section (games, «ع السريع» quizzes, contests, tips, videos, the daily question), target content at specific grades and tracks, preview, publish, and manage students, grades, tracks and the homepage quotes.
 
@@ -20,7 +20,9 @@ Create a project on [supabase.com](https://supabase.com), then open **SQL Editor
 2. `supabase/migrations/20261111000000_puzzle.sql` (adds the ركّبها game type)
 3. `supabase/migrations/20261112000000_hub.sql` (quizzes and contests, tips, videos, daily questions)
 4. `supabase/migrations/20261113000000_perf.sql` (indexes and faster functions for the wheel, ranks and the leaderboard)
-5. `supabase/seed.sql` (the 4 grades, 2 tracks, the homepage quotes, sample games of every type, sample tips and one «ع السريع» quiz)
+5. `supabase/migrations/20261114000000_support.sql` (adds the support role)
+6. `supabase/migrations/20261115000000_escape.sql` (adds the غرفة الهروب game type)
+7. `supabase/seed.sql` (the 4 grades, 2 tracks, the homepage quotes, sample games of every type, sample tips and one «ع السريع» quiz)
 
 If you use the Supabase CLI instead: `npx supabase link --project-ref <ref>` then `npx supabase db push`, and run `seed.sql` in the SQL Editor.
 
@@ -87,7 +89,7 @@ docker exec supabase_db_hamthalah-code psql -U postgres -c "update public.profil
 | Section | Student page | Managed from | What it is |
 | --- | --- | --- | --- |
 | مسابقات | `/contests`, `/contests/[slug]` | `/admin/contests` | Timed contests with a start and end time and an optional prize. Students see an upcoming contest with a countdown but not its questions. Each student gets one attempt, and the ranking is by score, then by time. |
-| ألعاب | `/games` (the student's grade page) | `/admin/games` | The 9 game types. |
+| ألعاب | `/games` (the student's grade page) | `/admin/games` | The 10 game types. |
 | ع السريع | `/quick`, `/quick/[slug]` | `/admin/quick` | Multiple-choice quizzes like the team's original «ع السريع» site: a timer per question, an optional passage, an explanation for every option, and "مشكلتك" tags that add up on the result screen. |
 | نصايح | `/tips` | `/admin/tips` | Short tips, shown one at a time. |
 | فيديوهات تحفيزية | `/videos` | `/admin/videos` | Links from YouTube, Facebook, TikTok, Instagram or Google Drive, played inside the page. |

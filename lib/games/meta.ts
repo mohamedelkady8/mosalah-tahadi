@@ -16,6 +16,7 @@ export const GAME_META: Record<GameType, { label: string; itemForms: CountForms 
   classify: { label: 'صنّف', itemForms: { one: 'عنصر واحد', two: 'عنصرين', few: 'عناصر', many: 'عنصر' } },
   word_search: { label: 'دوّر على الكلمة', itemForms: { one: 'كلمة واحدة', two: 'كلمتين', few: 'كلمات', many: 'كلمة' } },
   puzzle: { label: 'ركّبها', itemForms: { one: 'قطعة واحدة', two: 'قطعتين', few: 'قطع', many: 'قطعة' } },
+  escape: { label: 'غرفة الهروب', itemForms: { one: 'قفل واحد', two: 'قفلين', few: 'أقفال', many: 'قفل' } },
 };
 
 export function typeLabel(type: GameType): string {

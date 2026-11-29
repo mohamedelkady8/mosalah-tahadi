@@ -18,7 +18,7 @@ function Loading() {
 
 /**
  * Each game type is its own download, so a multiple-choice game doesn't ship the drag-and-drop code
- * of the other eight. GameShell warms the right one while the student reads the start screen.
+ * of the others. GameShell warms the right one while the student reads the start screen.
  */
 const LOADERS: Record<GameType, () => Promise<{ default: Player }>> = {
   mcq: () => import('./McqPlayer'),
@@ -30,6 +30,7 @@ const LOADERS: Record<GameType, () => Promise<{ default: Player }>> = {
   classify: () => import('./ClassifyPlayer'),
   word_search: () => import('./WordSearchPlayer'),
   puzzle: () => import('./PuzzlePlayer'),
+  escape: () => import('./EscapePlayer'),
 };
 
 export const PLAYERS: Record<GameType, Player> = {
@@ -42,6 +43,7 @@ export const PLAYERS: Record<GameType, Player> = {
   classify: dynamic(() => import('./ClassifyPlayer'), { loading: Loading }),
   word_search: dynamic(() => import('./WordSearchPlayer'), { loading: Loading }),
   puzzle: dynamic(() => import('./PuzzlePlayer'), { loading: Loading }),
+  escape: dynamic(() => import('./EscapePlayer'), { loading: Loading }),
 };
 
 /** Starts the download early. A failure here is harmless: the player loads again when the game starts. */

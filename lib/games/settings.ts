@@ -14,6 +14,7 @@ export const TYPE_DEFAULT_SETTINGS: Partial<Record<GameType, Partial<GameSetting
   mcq: { questionTimeSec: 30 },
   true_false: { questionTimeSec: 12 },
   word_search: { timeLimitSec: 240 },
+  escape: { timeLimitSec: 600 },
 };
 
 const settingsSchema = z.object({

@@ -51,7 +51,9 @@ export default function GameShell({
   const [pending, setPending] = useState<{ answers: unknown; durationMs: number; local: ScoreResult } | null>(null);
   const [attemptsUsed, setAttemptsUsed] = useState(stats?.attemptsUsed ?? 0);
   const [best, setBest] = useState<number | null>(stats?.best ?? null);
+  const [penalty, setPenalty] = useState<{ n: number; sec: number } | null>(null);
   const startedAt = useRef(0);
+  const penaltyMs = useRef(0);
   const finishing = useRef(false);
   const total = parsed.success ? def.itemCount(parsed.data) : game.item_count;
 
@@ -68,6 +70,8 @@ export default function GameShell({
     if (!canPlay) return;
     finishing.current = false;
     startedAt.current = Date.now();
+    penaltyMs.current = 0;
+    setPenalty(null);
     setTimeUp(false);
     setTimeLeft(settings.timeLimitSec);
     setProgress(0);
@@ -82,7 +86,7 @@ export default function GameShell({
     if (phase !== 'playing' || !settings.timeLimitSec) return;
     const end = startedAt.current + settings.timeLimitSec * 1000;
     const t = setInterval(() => {
-      const l = Math.ceil((end - Date.now()) / 1000);
+      const l = Math.ceil((end - penaltyMs.current - Date.now()) / 1000);
       setTimeLeft(Math.max(0, l));
       if (l <= 0) {
         clearInterval(t);
@@ -91,6 +95,16 @@ export default function GameShell({
     }, 250);
     return () => clearInterval(t);
   }, [phase, round, settings.timeLimitSec]);
+
+  function addPenalty(seconds: number) {
+    if (!settings.timeLimitSec || finishing.current || seconds <= 0) return;
+    penaltyMs.current += seconds * 1000;
+    const end = startedAt.current + settings.timeLimitSec * 1000 - penaltyMs.current;
+    setTimeLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    const n = Date.now();
+    setPenalty({ n, sec: seconds });
+    window.setTimeout(() => setPenalty((p) => (p?.n === n ? null : p)), 1500);
+  }
 
   async function save(answers: unknown, durationMs: number, local: ScoreResult) {
     setPhase('saving');
@@ -244,12 +258,17 @@ export default function GameShell({
             {settings.timeLimitSec > 0 && (
               <span className={`gm-chip gm-timer${timeLeft <= 15 ? ' low' : ''}`} role="timer">
                 <ClockIcon size={16} /> {clock(timeLeft)}
+                {penalty && (
+                  <span key={penalty.n} className="gm-penalty" aria-hidden="true">
+                    −{num(penalty.sec)}
+                  </span>
+                )}
               </span>
             )}
             {exit}
           </div>
           {timeUp && <div className="gm-banner">الوقت خلص! بنجمع إجاباتك...</div>}
-          <Player key={round} content={parsed.data} settings={settings} timeUp={timeUp} onFinish={finish} onProgress={(done) => setProgress(done)} />
+          <Player key={round} content={parsed.data} settings={settings} timeUp={timeUp} onFinish={finish} onProgress={(done) => setProgress(done)} onPenalty={addPenalty} />
         </>
       )}
 

@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import type { GameType } from '@/lib/games/types';
 import type { EditorProps } from '../types';
 import ClassifyEditor from './ClassifyEditor';
+import EscapeEditor from './EscapeEditor';
 import FillBlankEditor from './FillBlankEditor';
 import MatchingEditor from './MatchingEditor';
 import McqEditor from './McqEditor';
@@ -22,4 +23,5 @@ export const EDITORS: Record<GameType, ComponentType<EditorProps<any>>> = {
   classify: ClassifyEditor,
   word_search: WordSearchEditor,
   puzzle: PuzzleEditor,
+  escape: EscapeEditor,
 };

@@ -102,6 +102,12 @@ export function cairoInputToIso(value: string): string | null {
   return new Date(ts).toISOString();
 }
 
+/** A Date whose UTC fields read as Egypt's wall clock, for files like Excel that store dates without a timezone. */
+export function cairoWallClock(value: string | Date): Date {
+  const date = new Date(value);
+  return new Date(date.getTime() + cairoOffsetMinutes(date) * 60000);
+}
+
 const longDayFmt = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' });
 const dayKeyFmt = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const whenFmt = new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });

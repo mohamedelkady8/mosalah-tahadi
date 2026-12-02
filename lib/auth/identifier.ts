@@ -44,6 +44,12 @@ export function displayContact(email: string | null, phone: string | null): stri
   return email;
 }
 
+/** The phone and the real email apart; phone accounts only have the internal email. */
+export function splitContact(email: string | null, phone: string | null): { phone: string; email: string } {
+  const internal = Boolean(email?.endsWith(`@${PHONE_DOMAIN}`));
+  return { phone: phone || (internal ? email!.split('@')[0] : ''), email: email && !internal ? email : '' };
+}
+
 export function safeNext(next: unknown): string | null {
   if (typeof next !== 'string') return null;
   if (!next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return null;

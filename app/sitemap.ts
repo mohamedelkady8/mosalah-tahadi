@@ -19,6 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     page('/try', 0.8, 'monthly'),
     ...SAMPLE_GAMES.map((g) => page(`/try/${g.slug}`, 0.6, 'monthly')),
     page('/daily', 0.7, 'daily'),
+    page('/schedule', 0.7, 'monthly'),
     page('/tips', 0.6, 'weekly'),
     page('/videos', 0.6, 'weekly'),
     page('/leaderboard', 0.5, 'daily'),

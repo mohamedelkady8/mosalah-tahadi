@@ -3,7 +3,7 @@ import { getSession } from '@/lib/data';
 import { firstName } from '@/lib/format';
 import { homeFor, isStaff } from '@/lib/roles';
 import { TransitionLink } from '@/components/motion/PageTransition';
-import { ChartIcon, UserIcon, WheelIcon } from '@/components/ui/icons';
+import { CalendarIcon, ChartIcon, UserIcon, WheelIcon } from '@/components/ui/icons';
 
 export function BackLink({ href, label = 'رجوع' }: { href: string; label?: string }) {
   return (
@@ -16,8 +16,11 @@ export function BackLink({ href, label = 'رجوع' }: { href: string; label?: s
   );
 }
 
-/** `wheel`: show students the way back to their wheel (off on the wheel itself and when the back link goes there). */
-export async function HeaderActions({ children, wheel = true }: { children?: React.ReactNode; wheel?: boolean }) {
+/**
+ * `wheel`: show students the way back to their wheel (off on the wheel itself and when the back link goes there).
+ * `schedule`: the «ظبّط جدولك» planner, for everyone (off on the planner itself).
+ */
+export async function HeaderActions({ children, wheel = true, schedule = true }: { children?: React.ReactNode; wheel?: boolean; schedule?: boolean }) {
   const { profile } = await getSession();
   return (
     <div className="head-actions">
@@ -31,6 +34,12 @@ export async function HeaderActions({ children, wheel = true }: { children?: Rea
         <TransitionLink href="/wheel" dir="down" className="pill pill-gold" title="العجلة">
           <WheelIcon size={18} />
           <span className="pill-text">العجلة</span>
+        </TransitionLink>
+      )}
+      {schedule && (
+        <TransitionLink href="/schedule" className="pill" title="ظبّط جدولك">
+          <CalendarIcon size={18} />
+          <span className="pill-text">جدولي</span>
         </TransitionLink>
       )}
       {profile ? (
@@ -59,11 +68,11 @@ export function Logo() {
 }
 
 /** Header of the inner pages, same markup as the original grades page. */
-export function SiteHeader({ back, wheelPill = true }: { back?: { href: string; label?: string }; wheelPill?: boolean }) {
+export function SiteHeader({ back, wheelPill = true, schedulePill = true }: { back?: { href: string; label?: string }; wheelPill?: boolean; schedulePill?: boolean }) {
   return (
     <header className="gp-head">
       <Logo />
-      <HeaderActions wheel={wheelPill && back?.href !== '/wheel'}>{back && <BackLink href={back.href} label={back.label} />}</HeaderActions>
+      <HeaderActions wheel={wheelPill && back?.href !== '/wheel'} schedule={schedulePill}>{back && <BackLink href={back.href} label={back.label} />}</HeaderActions>
     </header>
   );
 }
@@ -78,16 +87,18 @@ export function SitePage({
   back,
   mainClassName = 'gp-main',
   wheelPill = true,
+  schedulePill = true,
 }: {
   children: React.ReactNode;
   back?: { href: string; label?: string };
   mainClassName?: string;
   wheelPill?: boolean;
+  schedulePill?: boolean;
 }) {
   return (
     <div className="gp-root" dir="rtl">
       <Grain />
-      <SiteHeader back={back} wheelPill={wheelPill} />
+      <SiteHeader back={back} wheelPill={wheelPill} schedulePill={schedulePill} />
       <main className={mainClassName}>{children}</main>
       <footer className="gp-foot">We Don’t Study Alone.</footer>
     </div>

@@ -23,6 +23,7 @@ Create a project on [supabase.com](https://supabase.com), then open **SQL Editor
 5. `supabase/migrations/20261114000000_support.sql` (adds the support role)
 6. `supabase/migrations/20261115000000_escape.sql` (adds the غرفة الهروب game type)
 7. `supabase/migrations/20261116000000_admin_students.sql` (filters for the admin students list and its Excel export)
+8. `supabase/migrations/20261117000000_study_plans.sql` (saves each student's ظبّط جدولك weekly plan to their account)
 7. `supabase/seed.sql` (the 4 grades, 2 tracks, the homepage quotes, sample games of every type, sample tips and one «ع السريع» quiz)
 
 If you use the Supabase CLI instead: `npx supabase link --project-ref <ref>` then `npx supabase db push`, and run `seed.sql` in the SQL Editor.

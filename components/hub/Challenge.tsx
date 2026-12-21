@@ -6,6 +6,7 @@ import { Highlighted, OPTION_LETTERS, optionKey, RichText, TimerRing, useCountdo
 import { Confetti } from '@/components/games/ResultView';
 import type { PlayableGame } from '@/components/games/types';
 import { CalendarIcon, CheckIcon, ChevronEnd, ClockIcon, EditIcon, FacebookIcon, GiftIcon, LockIcon, RefreshIcon, XIcon } from '@/components/ui/icons';
+import { Unbroken } from '@/components/ui/Unbroken';
 import { submitAttempt } from '@/lib/actions/play';
 import { clock, countLabel, num, percent, secondsText } from '@/lib/format';
 import { mcqContent, pickProblem, type ComposedQuestion, type McqQuestion } from '@/lib/games/defs/mcq';
@@ -87,6 +88,7 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [composed, setComposed] = useState<ComposedQuestion | null>(null);
+  const [coverIsLogo, setCoverIsLogo] = useState(false);
   const startedAt = useRef(0);
   const mcqMs = useRef(0);
   const lockedRef = useRef(false);
@@ -104,6 +106,11 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
 
   const left = useCountdown(limit, phase === 'play' && !locked, `${roundNo}-${idx}`, () => lock(null));
   const composeLeft = useCountdown(composeLimit, phase === 'compose', roundNo, composeTimeUp);
+
+  /** A squarish cover is a logo: show all of it instead of cropping it into a banner. */
+  function fitCover(img: HTMLImageElement | null) {
+    if (img?.complete && img.naturalWidth) setCoverIsLogo(img.naturalWidth < img.naturalHeight * 1.4);
+  }
 
   function scrollTop() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -225,7 +232,7 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
         <div className="qz-hero" aria-hidden="true">
           {game.cover_url ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={game.cover_url} alt="" className="qz-cover" />
+            <img src={game.cover_url} alt="" className={`qz-cover${coverIsLogo ? ' is-logo' : ''}`} ref={fitCover} onLoad={(e) => fitCover(e.currentTarget)} />
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img src="/assets/mr-salah.webp" alt="" className="qz-teacher" width={900} height={743} decoding="async" />
@@ -233,7 +240,7 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
         </div>
         <span className="qz-kicker">{contest ? 'مسابقة' : 'تحدّي'}</span>
         <h1 className="qz-title">
-          {heading}
+          <Unbroken text={heading} />
           <svg aria-hidden="true" viewBox="0 0 220 14" preserveAspectRatio="none" className="qz-doodle">
             <path d="M216 8 C 190 3, 160 1, 120 6 C 80 11, 40 3, 4 9" pathLength={100} />
           </svg>
@@ -635,6 +642,7 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
             score: correct,
             max: outOf,
             composed: composed?.prompt,
+            logo: game.cover_url,
           }}
         />
       )}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Countdown } from '@/components/hub/Countdown';
 import { SitePage } from '@/components/site/SiteHeader';
 import { CheckIcon, GiftIcon, TrophyIcon } from '@/components/ui/icons';
+import { Unbroken } from '@/components/ui/Unbroken';
 import { requireSession } from '@/lib/data';
 import { formatWhen, num } from '@/lib/format';
 import { firstAttempts, loadContests, type ContestCard, type FirstAttempt } from '@/lib/hub';
@@ -19,7 +20,9 @@ function ContestTile({ c, phase, mine }: { c: ContestCard; phase: ContestPhase; 
   return (
     <Link href={`/contests/${c.slug}`} className={`ct-card ${phase}`}>
       <span className={`ct-tag ${phase}`}>{TAGS[phase]}</span>
-      <h3>{c.title}</h3>
+      <h3>
+        <Unbroken text={c.title} />
+      </h3>
       {c.description && <p>{c.description}</p>}
       {c.prize && (
         <span className="ct-prize">

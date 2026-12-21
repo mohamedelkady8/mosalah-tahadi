@@ -17,6 +17,8 @@ export interface ResultCardData {
   rank?: number | null;
   /** The question the student wrote, for «من تأليفكم» contests. */
   composed?: string | null;
+  /** The contest's own logo (its cover), drawn instead of the site's. */
+  logo?: string | null;
 }
 
 const W = 1080;
@@ -43,6 +45,20 @@ function verdict(score: number, max: number): string {
 function fontFamily(varName: string, fallback: string): string {
   const v = getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
   return v ? `${v}, ${fallback}` : fallback;
+}
+
+/** Goes through a blob so a picture from the media bucket doesn't taint the canvas. */
+async function loadPicture(src: string): Promise<HTMLImageElement | null> {
+  try {
+    const res = await fetch(src, { mode: 'cors' });
+    if (!res.ok) return null;
+    const img = new Image();
+    img.src = URL.createObjectURL(await res.blob());
+    await img.decode();
+    return img;
+  } catch {
+    return null;
+  }
 }
 
 /** The logo has a viewBox but no size, which some browsers refuse to draw on a canvas. */
@@ -101,7 +117,8 @@ async function draw(d: ResultCardData): Promise<Blob | null> {
     document.fonts.load(`700 40px ${body}`, 'مسابقة ١٢٣'),
     document.fonts.load(`400 30px ${body}`, 'مسابقة ١٢٣'),
   ]).catch(() => undefined);
-  const logo = await loadLogo();
+  const cover = d.logo ? await loadPicture(d.logo) : null;
+  const logo = cover ? null : await loadLogo();
 
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -144,7 +161,13 @@ async function draw(d: ResultCardData): Promise<Blob | null> {
   ctx.setLineDash([]);
 
   let y = cy + 50;
-  if (logo) {
+  if (cover) {
+    const scale = Math.min(520 / cover.naturalWidth, 210 / cover.naturalHeight);
+    const lw = cover.naturalWidth * scale;
+    const lh = cover.naturalHeight * scale;
+    ctx.drawImage(cover, W / 2 - lw / 2, y - 14, lw, lh);
+    y += lh + 10;
+  } else if (logo) {
     const lw = 400;
     const lh = (lw * 400) / 1335;
     ctx.drawImage(logo, W / 2 - lw / 2, y, lw, lh);
@@ -182,7 +205,7 @@ async function draw(d: ResultCardData): Promise<Blob | null> {
     y += 50;
   }
 
-  const r = 150;
+  const r = cover ? 122 : 150;
   const ringY = y + r + 30;
   const p = percent(d.score, d.max) / 100;
   ctx.lineWidth = 34;
@@ -200,12 +223,12 @@ async function draw(d: ResultCardData): Promise<Blob | null> {
     ctx.stroke();
   }
   ctx.fillStyle = BURG;
-  ctx.font = `108px ${display}`;
+  ctx.font = `${cover ? 90 : 108}px ${display}`;
   ctx.fillText(`${num(d.score)}/${num(d.max)}`, W / 2, ringY - 8);
-  ctx.font = `700 34px ${body}`;
+  ctx.font = `700 ${cover ? 30 : 34}px ${body}`;
   ctx.fillStyle = '#6A4438';
-  ctx.fillText(`${num(Math.round(p * 100))}٪`, W / 2, ringY + 70);
-  y = ringY + r + 60;
+  ctx.fillText(`${num(Math.round(p * 100))}٪`, W / 2, ringY + r * 0.47);
+  y = ringY + r + (cover ? 52 : 60);
 
   ctx.font = `700 42px ${body}`;
   ctx.fillStyle = BURG;

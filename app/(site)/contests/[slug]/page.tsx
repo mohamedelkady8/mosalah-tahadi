@@ -10,6 +10,7 @@ import { Countdown } from '@/components/hub/Countdown';
 import { ResultCard } from '@/components/hub/ResultCard';
 import { SitePage } from '@/components/site/SiteHeader';
 import { CalendarIcon, CheckIcon, ClockIcon, EditIcon, FacebookIcon, GiftIcon, TrophyIcon } from '@/components/ui/icons';
+import { Unbroken } from '@/components/ui/Unbroken';
 import { getCatalog, gradeName, requireSession } from '@/lib/data';
 import { durationText, formatWhen, num } from '@/lib/format';
 import { composedOf } from '@/lib/games/defs/mcq';
@@ -32,7 +33,9 @@ function Head({ c, phase }: { c: Pick<ContestCard, 'title' | 'description' | 'pr
   return (
     <>
       <p className="hello">{phase === 'live' ? 'مسابقة شغالة دلوقتي' : phase === 'upcoming' ? 'مسابقة جاية' : 'مسابقة خلصت'}</p>
-      <h1 className="gp-title">{c.title}</h1>
+      <h1 className="gp-title">
+        <Unbroken text={c.title} />
+      </h1>
       {c.description && <p className="gp-sub">{c.description}</p>}
       <div className="ct-facts">
         {c.prize && (
@@ -209,6 +212,7 @@ export default async function ContestPage({ params, searchParams }: { params: Pa
                 max: my.max_score,
                 rank: phase === 'ended' ? (myRank?.rank ?? null) : null,
                 composed: myComposed,
+                logo: game.cover_url,
               }}
             />
           )}

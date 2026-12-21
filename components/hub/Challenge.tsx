@@ -67,6 +67,8 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
   const parsed = useMemo(() => mcqContent.safeParse(game.content), [game.content]);
   const questions = parsed.success ? parsed.data.questions : [];
   const contest = variant === 'contest';
+  /** Contests don't say right or wrong until the end, so restarting mid-way teaches nothing. */
+  const blind = contest;
   const compose = contest && parsed.success ? parsed.data.compose : '';
   const total = questions.length;
   const all = total + (compose ? 1 : 0);
@@ -260,7 +262,7 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
               <ClockIcon size={16} /> <b>{secondsText(limit)}</b> للسؤال
             </li>
           )}
-          {hasExplanations && <li>{hasWhys ? 'شرح لكل اختيار' : 'شرح بعد كل سؤال'}</li>}
+          {blind ? <li>الإجابات الصح والشرح بعد ما تسلّم</li> : hasExplanations && <li>{hasWhys ? 'شرح لكل اختيار' : 'شرح بعد كل سؤال'}</li>}
           {contest && <li>محاولة واحدة بس</li>}
         </ul>
         {game.description && <p className="qz-desc">{game.description}</p>}
@@ -309,13 +311,15 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
             السؤال <b>{num(idx + 1)}</b> من {num(all)}
           </span>
           {limit > 0 && <TimerRing left={left} total={limit} />}
-          <span className="qz-score">
-            درجتك <b>{num(correctSoFar)}</b>/{num(all)}
-          </span>
+          {!blind && (
+            <span className="qz-score">
+              درجتك <b>{num(correctSoFar)}</b>/{num(all)}
+            </span>
+          )}
         </div>
         <div className="qz-steps" aria-hidden="true">
           {round.map((r, i) => (
-            <span key={r.q.id} className={i < picks.length ? (picks[i] === r.q.correct ? 'ok' : 'bad') : i === idx ? 'on' : undefined} />
+            <span key={r.q.id} className={i < picks.length ? (blind ? 'done' : picks[i] === r.q.correct ? 'ok' : 'bad') : i === idx ? 'on' : undefined} />
           ))}
           {compose && <span className="own" />}
         </div>
@@ -334,7 +338,8 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
         <div className="qz-opts">
           {opts.map((oi, k) => {
             let cls = 'qz-opt';
-            if (locked) {
+            if (locked && blind) cls += oi === picked ? ' sel' : ' dim';
+            else if (locked) {
               if (oi === q.correct) cls += ' ok';
               else if (oi === picked) cls += ' bad a-shake';
               else cls += ' dim';
@@ -343,13 +348,24 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
               <button key={oi} type="button" className={cls} disabled={locked} onClick={() => lock(oi)}>
                 <span className="k">{OPTION_LETTERS[k]}</span>
                 <span className="t">{q.options[oi]}</span>
-                {locked && oi === q.correct && <CheckIcon className="mark" size={22} />}
-                {locked && oi === picked && oi !== q.correct && <XIcon className="mark" size={22} />}
+                {locked && !blind && oi === q.correct && <CheckIcon className="mark" size={22} />}
+                {locked && !blind && oi === picked && oi !== q.correct && <XIcon className="mark" size={22} />}
               </button>
             );
           })}
         </div>
-        {locked && (
+        {locked && blind && (
+          <div className="qz-feedback a-pop" role="status">
+            <div className="qz-verdict sel">
+              {picked === null ? <ClockIcon size={20} /> : <CheckIcon size={20} />}
+              {picked === null ? 'خلص الوقت، السؤال ده هيتحسب من غير إجابة' : `اتسجلت إجابتك (${letter(picked)})`}
+            </div>
+            <button type="button" className="btn btn-ink btn-lg qz-next" onClick={next} autoFocus>
+              {last ? (compose ? `السؤال ${num(all)}: سؤالك إنت` : 'سلّم وشوف نتيجتك') : 'السؤال اللي بعده'} <ChevronEnd size={18} />
+            </button>
+          </div>
+        )}
+        {locked && !blind && (
           <div className="qz-feedback a-pop" role="status">
             <div className={`qz-verdict ${ok ? 'ok' : picked === null ? 'late' : 'bad'}`}>
               {ok ? <CheckIcon size={20} /> : picked === null ? <ClockIcon size={20} /> : <XIcon size={20} />}
@@ -397,13 +413,15 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
               <ClockIcon size={16} /> {clock(composeLeft)}
             </span>
           )}
-          <span className="qz-score">
-            درجتك <b>{num(correctSoFar)}</b>/{num(all)}
-          </span>
+          {!blind && (
+            <span className="qz-score">
+              درجتك <b>{num(correctSoFar)}</b>/{num(all)}
+            </span>
+          )}
         </div>
         <div className="qz-steps" aria-hidden="true">
           {round.map((r, i) => (
-            <span key={r.q.id} className={picks[i] === r.q.correct ? 'ok' : 'bad'} />
+            <span key={r.q.id} className={blind ? 'done' : picks[i] === r.q.correct ? 'ok' : 'bad'} />
           ))}
           <span className="on" />
         </div>
@@ -536,7 +554,7 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
       )}
 
       <details className="qz-review">
-        <summary>راجع إجاباتك</summary>
+        <summary>{blind ? 'شوف الإجابات الصح والشرح' : 'راجع إجاباتك'}</summary>
         <ol>
           {results.map((r) => {
             const ok = r.choice === r.q.correct;

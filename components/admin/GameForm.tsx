@@ -11,7 +11,7 @@ import { Challenge } from '@/components/hub/Challenge';
 import { CalendarIcon, CheckIcon, EyeIcon, GameTypeIcon, GradeIcon, TrashIcon, XIcon } from '@/components/ui/icons';
 import { useToast } from '@/components/ui/Toast';
 import { deleteGame, saveGame } from '@/lib/actions/admin';
-import { cairoInputToIso, DIFFICULTY_LABELS, durationText, formatDateTime, formatWhen, isoToCairoInput, num } from '@/lib/format';
+import { cairoInputToIso, DIFFICULTY_LABELS, durationText, formatDateTime, formatWhen, isoToCairoInput, num, secondsText } from '@/lib/format';
 import { checkContent, GAME_TYPE_LIST, getDef, itemsLabel } from '@/lib/games/registry';
 import { defaultSettingsFor } from '@/lib/games/settings';
 import type { GameSettings, GameType } from '@/lib/games/types';
@@ -482,7 +482,7 @@ export function GameForm({
                 ? 'الطالب بيشوف سؤال سؤال بتايمر، وبعد كل إجابة شرح الاختيار اللي اختاره وشرح الإجابة الصح. لو كتبت «(مشكلتك: ...)» في شرح اختيار غلط، هتظهرله في النتيجة تحت «مشاكلك».'
                 : def.howTo}
             </p>
-            <Editor value={content} onChange={setContent} />
+            <Editor value={content} onChange={setContent} kind={kind} />
           </section>
 
           <section className="ad-panel stack">
@@ -529,7 +529,7 @@ export function GameForm({
                   >
                     {withValue(QUESTION_TIMES, settings.questionTimeSec).map((s) => (
                       <option key={s} value={s}>
-                        {s ? `${num(s)} ثانية` : 'من غير وقت'}
+                        {s ? secondsText(s) : 'من غير وقت'}
                       </option>
                     ))}
                   </select>
@@ -730,10 +730,20 @@ export function GameForm({
               ) : (
                 <p className="muted">لسه محدش {kind === 'game' ? 'لعبها' : `دخل${it}`}.</p>
               )}
-              {kind === 'contest' && initial.status === 'published' && (
-                <Link href={studentHref(kind, initial.slug)} target="_blank" className="btn btn-sm btn-ghost" style={{ marginTop: 10 }}>
-                  شوف الترتيب
-                </Link>
+              {kind === 'contest' && (
+                <div className="row" style={{ marginTop: 10, gap: 8 }}>
+                  <Link href={`/admin/contests/${initial.id}/results`} className="btn btn-sm btn-gold">
+                    النتائج وأسئلة الطلاب
+                  </Link>
+                  <Link href={`/admin/contests/draw?ids=${initial.id}`} className="btn btn-sm btn-ghost">
+                    اسحب فايزين
+                  </Link>
+                  {initial.status === 'published' && (
+                    <Link href={studentHref(kind, initial.slug)} target="_blank" className="btn btn-sm btn-ghost">
+                      شوف الترتيب
+                    </Link>
+                  )}
+                </div>
               )}
               <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
                 آخر تعديل: {formatDateTime(initial.updated_at)}

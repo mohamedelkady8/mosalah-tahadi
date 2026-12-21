@@ -2,12 +2,14 @@
 
 import { useId } from 'react';
 import { CheckIcon, PlusIcon, XIcon } from '@/components/ui/icons';
-import { mcqDef, newMcqQuestion, problemOf, type McqContent, type McqQuestion } from '@/lib/games/defs/mcq';
+import { num, secondsText } from '@/lib/format';
+import { DEFAULT_COMPOSE, mcqDef, newMcqQuestion, problemOf, type McqContent, type McqQuestion } from '@/lib/games/defs/mcq';
 import { uid } from '@/lib/games/random';
 import type { EditorProps } from '../types';
 import { BulkImport, ImageField, ItemList, mergeItems } from './parts';
 
 const LETTERS = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+const COMPOSE_TIMES = [0, 180, 300, 420, 600, 900];
 
 /** The mistakes the team usually names in a wrong option's explanation. */
 const PROBLEMS = ['عدم التركيز', 'مش عارف القاعدة', 'حكمت بالظاهر', 'التسرع'];
@@ -99,8 +101,9 @@ function withProblem(why: string, problem: string): string {
 
 const isBlank = (q: McqQuestion) => !q.prompt.trim() && q.options.every((o) => !o.trim());
 
-export default function McqEditor({ value, onChange }: EditorProps<McqContent>) {
+export default function McqEditor({ value, onChange, kind }: EditorProps<McqContent>) {
   const setQuestions = (questions: McqQuestion[]) => onChange({ ...value, questions });
+  const compose = value.compose ?? '';
 
   return (
     <div className="stack">
@@ -129,6 +132,41 @@ export default function McqEditor({ value, onChange }: EditorProps<McqContent>) 
         max={100}
         render={(q, update) => <QuestionEditor q={q} update={update} />}
       />
+      {kind === 'contest' && (
+        <div className="ad-compose">
+          <label className="check">
+            <input type="checkbox" checked={Boolean(compose)} onChange={(e) => onChange({ ...value, compose: e.target.checked ? DEFAULT_COMPOSE : '' })} />
+            <span>
+              ضيف في الآخر <b>سؤال {num(value.questions.length + 1)}</b> فاضي: الطالب هو اللي يألّفه ويحله
+            </span>
+          </label>
+          {compose && (
+            <>
+              <textarea
+                className="textarea"
+                rows={2}
+                value={compose}
+                maxLength={500}
+                onChange={(e) => onChange({ ...value, compose: e.target.value })}
+                aria-label="تعليمات السؤال اللي الطالب هيألّفه"
+              />
+              <label className="ad-compose-time">
+                <span>وقت السؤال ده</span>
+                <select className="select" value={value.composeTimeSec ?? 0} onChange={(e) => onChange({ ...value, composeTimeSec: Number(e.target.value) })}>
+                  {(COMPOSE_TIMES.includes(value.composeTimeSec ?? 0) ? COMPOSE_TIMES : [...COMPOSE_TIMES, value.composeTimeSec].sort((x, y) => x - y)).map((s) => (
+                    <option key={s} value={s}>
+                      {s ? secondsText(s) : 'من غير وقت'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span className="hint">
+                الطالب بيكتب سؤال واختياراته ويعلّم على الصح، وده بياخد عليه درجة. لو الوقت خلص وسؤاله كامل بيتسلّم لوحده، ولو ناقص بيتسلّم الامتحان من غيره. أسئلة الطلاب بتظهرلك في «النتائج» بتاعة المسابقة.
+              </span>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

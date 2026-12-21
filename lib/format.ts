@@ -41,6 +41,16 @@ export function durationText(ms: number): string {
   return r ? `${num(m)} دقيقة و${num(r)} ثانية` : `${num(m)} دقيقة`;
 }
 
+/** "٣٠ ثانية" / "دقيقتين" / "٧ دقايق" / "دقيقة و٣٠ ثانية". */
+export function secondsText(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  const secs = `${num(s)} ثانية`;
+  if (!m) return secs;
+  const mins = countLabel(m, { one: 'دقيقة', two: 'دقيقتين', few: 'دقايق', many: 'دقيقة' });
+  return s ? `${mins} و${secs}` : mins;
+}
+
 export function timeAgo(value: string | Date, now = Date.now()): string {
   const diff = Math.max(0, now - new Date(value).getTime());
   const min = Math.floor(diff / 60000);

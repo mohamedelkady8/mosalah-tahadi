@@ -1,5 +1,6 @@
 import type { GameRow } from '@/lib/types';
 import type { GameSettings } from '@/lib/games/types';
+import type { GameKind } from '@/lib/kinds';
 
 export type PlayableGame = Pick<
   GameRow,
@@ -20,4 +21,6 @@ export interface PlayerProps<C, A> {
 export interface EditorProps<C> {
   value: C;
   onChange: (value: C) => void;
+  /** What's being edited; some options only make sense in a contest. */
+  kind?: GameKind;
 }

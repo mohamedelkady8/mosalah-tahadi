@@ -6,7 +6,7 @@ import { FilterForm } from '@/components/admin/Filters';
 import { GameForm, type GameFormStats } from '@/components/admin/GameForm';
 import { GameRowActions } from '@/components/admin/GameRowActions';
 import { Pager } from '@/components/admin/Pager';
-import { BoltIcon, ChevronStart, GameTypeIcon, GamepadIcon, PlusIcon, TrophyIcon } from '@/components/ui/icons';
+import { BoltIcon, ChevronStart, GameTypeIcon, GamepadIcon, GiftIcon, PlusIcon, TrophyIcon } from '@/components/ui/icons';
 import { getTopics, isUuid, PAGE_SIZE, pageParam, requireAdmin, strParam } from '@/lib/admin';
 import { getCatalog } from '@/lib/data';
 import { countLabel, formatDate, formatWhen, num } from '@/lib/format';
@@ -104,6 +104,11 @@ export async function GamesList({ kind, searchParams }: { kind: GameKind; search
   return (
     <>
       <AdminTop title={k.plural} sub={`${copy.count(count ?? 0)}${filtered ? ' بالفلتر ده' : ''}. ${copy.sub}`}>
+        {kind === 'contest' && (
+          <Link href="/admin/contests/draw" className="btn btn-ghost">
+            <GiftIcon size={20} /> سحب على الفايزين
+          </Link>
+        )}
         <Link href={newHref} className="btn btn-gold">
           <PlusIcon size={20} />
           {k.newLabel}
@@ -220,13 +225,15 @@ export async function GamesList({ kind, searchParams }: { kind: GameKind; search
                       </span>
                     </td>
                     <td className="num">
-                      {kind === 'contest'
-                        ? st?.players
-                          ? countLabel(st.players, { one: 'طالب واحد', two: 'طالبين', few: 'طلاب', many: 'طالب' })
-                          : '—'
-                        : st?.plays
-                          ? `${num(st.plays)} · ${num(Math.round(st.avg_percent))}٪`
-                          : '—'}
+                      {kind === 'contest' ? (
+                        <Link href={`/admin/contests/${g.id}/results`} className="t-link">
+                          {st?.players ? countLabel(st.players, { one: 'طالب واحد', two: 'طالبين', few: 'طلاب', many: 'طالب' }) : 'النتائج'}
+                        </Link>
+                      ) : st?.plays ? (
+                        `${num(st.plays)} · ${num(Math.round(st.avg_percent))}٪`
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     {kind !== 'contest' && <td className="num">{formatDate(g.updated_at)}</td>}
                     <td>

@@ -138,7 +138,9 @@ export async function saveGame(raw: GameInput): Promise<ActionResult> {
     return { ok: false, error: 'اختار اللعبة هتظهر لأنهي مرحلة قبل ما تنشرها.' };
   }
 
-  const content = check.ok ? check.content : input.content && typeof input.content === 'object' ? input.content : def.defaultContent();
+  const checked = check.ok ? check.content : input.content && typeof input.content === 'object' ? input.content : def.defaultContent();
+  // Only a contest's player asks for the student's own question.
+  const content = !contest && input.type === 'mcq' && checked && typeof checked === 'object' ? { ...(checked as object), compose: '' } : checked;
   let itemCount = 0;
   try {
     itemCount = def.itemCount(content);

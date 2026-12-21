@@ -368,6 +368,12 @@ export const ShareIcon = (p: IconProps) => (
     <path d="M8 11 H6 C5 11 4 12 4 13 V19 C4 20 5 21 6 21 H18 C19 21 20 20 20 19 V13 C20 12 19 11 18 11 H16" />
   </Svg>
 );
+export const DownloadIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3.5 V15 M7.5 10.5 L12 15 L16.5 10.5" />
+    <path d="M4 15.5 V18.5 C4 19.6 4.9 20.5 6 20.5 H18 C19.1 20.5 20 19.6 20 18.5 V15.5" />
+  </Svg>
+);
 export const CalendarIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />

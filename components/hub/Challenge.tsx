@@ -5,24 +5,36 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Highlighted, OPTION_LETTERS, optionKey, RichText, TimerRing, useCountdown, WhyText } from '@/components/games/parts';
 import { Confetti } from '@/components/games/ResultView';
 import type { PlayableGame } from '@/components/games/types';
-import { CalendarIcon, CheckIcon, ChevronEnd, ClockIcon, FacebookIcon, GiftIcon, LockIcon, RefreshIcon, XIcon } from '@/components/ui/icons';
+import { CalendarIcon, CheckIcon, ChevronEnd, ClockIcon, EditIcon, FacebookIcon, GiftIcon, LockIcon, RefreshIcon, XIcon } from '@/components/ui/icons';
 import { submitAttempt } from '@/lib/actions/play';
-import { countLabel, num, percent } from '@/lib/format';
-import { mcqContent, pickProblem, type McqQuestion } from '@/lib/games/defs/mcq';
+import { clock, countLabel, num, percent, secondsText } from '@/lib/format';
+import { mcqContent, pickProblem, type ComposedQuestion, type McqQuestion } from '@/lib/games/defs/mcq';
 import { shuffle } from '@/lib/games/random';
 import { parseSettings } from '@/lib/games/settings';
 import { FACEBOOK_GROUP } from '@/lib/sections';
+import { nearFull, ResultCard } from './ResultCard';
 import { ShareButton } from './ShareButton';
 
-type Phase = 'intro' | 'play' | 'saving' | 'result';
+type Phase = 'intro' | 'play' | 'compose' | 'saving' | 'result';
 type Round = { q: McqQuestion; opts: number[] }[];
+type Draft = { prompt: string; options: string[]; correct: number | null; why: string };
+
+const emptyDraft = (): Draft => ({ prompt: '', options: ['', '', '', ''], correct: null, why: '' });
+
+function draftIssue(d: Draft): string | null {
+  if (!d.prompt.trim()) return 'اكتب سؤالك الأول.';
+  if (d.options.some((o) => !o.trim())) return 'اكتب الأربع اختيارات.';
+  if (new Set(d.options.map((o) => o.trim())).size < d.options.length) return 'فيه اختيارين زي بعض، غيّر واحد فيهم.';
+  if (d.correct === null) return 'علّم على الإجابة الصح لسؤالك.';
+  return null;
+}
 
 const questionsLabel = (n: number) => countLabel(n, { one: 'سؤال واحد', two: 'سؤالين', few: 'أسئلة', many: 'سؤال' });
 const timesLabel = (n: number) => countLabel(n, { one: 'مرة واحدة', two: 'مرتين', few: 'مرات', many: 'مرة' });
 
 function verdictFor(correct: number, total: number, contest: boolean): string {
   if (correct === total) return contest ? 'الدرجة النهائية! برافو عليك' : 'الدرجة النهائية، وع السريع كمان!';
-  if (correct >= total - 1) return 'ممتاز، قربت جدًا';
+  if (nearFull(correct, total)) return 'ممتاز، قربت جدًا';
   if (correct >= total / 2) return 'كويس، بس راجع غلطاتك';
   return 'محتاج تراجع المحاضرة تاني';
 }
@@ -44,17 +56,22 @@ export interface ChallengeProps {
   best?: { score: number; max: number } | null;
   /** Where a finished contest sends the student to see the ranking. */
   doneHref?: string;
+  /** Who's playing, for the result card. */
+  player?: { name: string; grade?: string | null };
   onClose?: () => void;
 }
 
 /** «ع السريع»: one question at a time with a timer, an explanation for every option, then a result with your weak spots. */
-export function Challenge({ game, variant, preview = false, heading, audience, dateLabel, prize, extra, attemptsUsed = 0, best = null, doneHref, onClose }: ChallengeProps) {
+export function Challenge({ game, variant, preview = false, heading, audience, dateLabel, prize, extra, attemptsUsed = 0, best = null, doneHref, player, onClose }: ChallengeProps) {
   const settings = useMemo(() => parseSettings(game.settings, 'mcq'), [game.settings]);
   const parsed = useMemo(() => mcqContent.safeParse(game.content), [game.content]);
   const questions = parsed.success ? parsed.data.questions : [];
-  const total = questions.length;
-  const limit = settings.questionTimeSec;
   const contest = variant === 'contest';
+  const compose = contest && parsed.success ? parsed.data.compose : '';
+  const total = questions.length;
+  const all = total + (compose ? 1 : 0);
+  const limit = settings.questionTimeSec;
+  const composeLimit = compose && parsed.success ? parsed.data.composeTimeSec : 0;
   const allowed = contest ? 1 : settings.attemptsAllowed;
 
   const [phase, setPhase] = useState<Phase>('intro');
@@ -65,7 +82,11 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
   const [used, setUsed] = useState(attemptsUsed);
   const [bestScore, setBestScore] = useState(best);
   const [save, setSave] = useState<{ saved: boolean; note?: string; error?: string; retry?: boolean } | null>(null);
+  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const [composed, setComposed] = useState<ComposedQuestion | null>(null);
   const startedAt = useRef(0);
+  const mcqMs = useRef(0);
   const lockedRef = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -80,6 +101,7 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
   const correctSoFar = picks.reduce<number>((n, p, i) => (round[i] && p === round[i].q.correct ? n + 1 : n), 0);
 
   const left = useCountdown(limit, phase === 'play' && !locked, `${roundNo}-${idx}`, () => lock(null));
+  const composeLeft = useCountdown(composeLimit, phase === 'compose', roundNo, composeTimeUp);
 
   function scrollTop() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -95,6 +117,9 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
     setIdx(0);
     setPicks([]);
     setSave(null);
+    setDraft(emptyDraft());
+    setDraftError(null);
+    setComposed(null);
     lockedRef.current = false;
     startedAt.current = Date.now();
     setPhase('play');
@@ -107,10 +132,10 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
     setPicks((p) => (p.length > idx ? p : [...p.slice(0, idx), choice]));
   }
 
-  async function submit(answers: { id: string; choice: number | null }[], durationMs: number) {
+  async function submit(answers: { id: string; choice: number | null }[], durationMs: number, own: ComposedQuestion | null) {
     setPhase('saving');
     try {
-      const res = await submitAttempt({ gameId: game.id, answers: { answers }, durationMs });
+      const res = await submitAttempt({ gameId: game.id, answers: own ? { answers, composed: own } : { answers }, durationMs });
       if (res.ok) {
         setSave({ saved: res.saved, note: res.note });
         if (res.saved) {
@@ -135,15 +160,39 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
       requestAnimationFrame(scrollTop);
       return;
     }
-    const answers = round.map((r, i) => ({ id: r.q.id, choice: picks[i] ?? null }));
-    const durationMs = Date.now() - startedAt.current;
+    mcqMs.current = Date.now() - startedAt.current;
     requestAnimationFrame(scrollTop);
+    if (compose) setPhase('compose');
+    else finish(null);
+  }
+
+  /** Ranking is by the multiple-choice part's time; writing your own question isn't a race. */
+  function finish(own: ComposedQuestion | null) {
+    setComposed(own);
+    const answers = round.map((r, i) => ({ id: r.q.id, choice: picks[i] ?? null }));
     if (preview) {
       setSave({ saved: false, note: 'دي معاينة، النتيجة مش بتتحفظ.' });
       setPhase('result');
     } else {
-      void submit(answers, durationMs);
+      void submit(answers, mcqMs.current, own);
     }
+  }
+
+  function handIn() {
+    const issue = draftIssue(draft);
+    setDraftError(issue);
+    if (issue) return;
+    const own = { prompt: draft.prompt.trim(), options: draft.options.map((o) => o.trim()), correct: draft.correct!, why: draft.why.trim() };
+    requestAnimationFrame(scrollTop);
+    finish(own);
+  }
+
+  /** A finished question is handed in for the student; a half-written one is dropped. */
+  function composeTimeUp() {
+    if (phase !== 'compose') return;
+    if (!draftIssue(draft)) return handIn();
+    requestAnimationFrame(scrollTop);
+    finish(null);
   }
 
   useEffect(() => {
@@ -204,10 +253,11 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
           </span>
         )}
         <ul className="qz-meta">
-          <li>{questionsLabel(total)}</li>
+          <li>{questionsLabel(all)}</li>
+          {compose && <li>آخر سؤال من تأليفك{composeLimit > 0 && `، وليه ${secondsText(composeLimit)}`}</li>}
           {limit > 0 && (
             <li>
-              <ClockIcon size={16} /> <b>{num(limit)}</b> ثانية للسؤال
+              <ClockIcon size={16} /> <b>{secondsText(limit)}</b> للسؤال
             </li>
           )}
           {hasExplanations && <li>{hasWhys ? 'شرح لكل اختيار' : 'شرح بعد كل سؤال'}</li>}
@@ -256,17 +306,18 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
       <div ref={cardRef} className="qz-card qz-play" key={`${roundNo}-${idx}`}>
         <div className="qz-top">
           <span className="qz-count">
-            السؤال <b>{num(idx + 1)}</b> من {num(round.length)}
+            السؤال <b>{num(idx + 1)}</b> من {num(all)}
           </span>
           {limit > 0 && <TimerRing left={left} total={limit} />}
           <span className="qz-score">
-            درجتك <b>{num(correctSoFar)}</b>/{num(round.length)}
+            درجتك <b>{num(correctSoFar)}</b>/{num(all)}
           </span>
         </div>
         <div className="qz-steps" aria-hidden="true">
           {round.map((r, i) => (
             <span key={r.q.id} className={i < picks.length ? (picks[i] === r.q.correct ? 'ok' : 'bad') : i === idx ? 'on' : undefined} />
           ))}
+          {compose && <span className="own" />}
         </div>
         {q.passage && (
           <blockquote className="qz-passage">
@@ -320,10 +371,86 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
               </div>
             )}
             <button type="button" className="btn btn-ink btn-lg qz-next" onClick={next} autoFocus>
-              {last ? 'شوف نتيجتك' : 'السؤال اللي بعده'} <ChevronEnd size={18} />
+              {last ? (compose ? `السؤال ${num(all)}: سؤالك إنت` : 'شوف نتيجتك') : 'السؤال اللي بعده'} <ChevronEnd size={18} />
             </button>
           </div>
         )}
+      </div>
+    );
+  }
+
+  if (phase === 'compose') {
+    const edit = (patch: Partial<Draft>) => {
+      const next = { ...draft, ...patch };
+      setDraft(next);
+      if (draftError) setDraftError(draftIssue(next));
+    };
+    const setOption = (i: number, text: string) => edit({ options: draft.options.map((o, k) => (k === i ? text : o)) });
+    return (
+      <div ref={cardRef} className="qz-card qz-play qz-compose a-fadeup">
+        <div className="qz-top">
+          <span className="qz-count">
+            السؤال <b>{num(all)}</b> من {num(all)}
+          </span>
+          {composeLimit > 0 && (
+            <span className={`qz-own-time${composeLeft <= 60 ? ' low' : ''}`} role="timer" aria-label={`فاضل ${secondsText(composeLeft)}`}>
+              <ClockIcon size={16} /> {clock(composeLeft)}
+            </span>
+          )}
+          <span className="qz-score">
+            درجتك <b>{num(correctSoFar)}</b>/{num(all)}
+          </span>
+        </div>
+        <div className="qz-steps" aria-hidden="true">
+          {round.map((r, i) => (
+            <span key={r.q.id} className={picks[i] === r.q.correct ? 'ok' : 'bad'} />
+          ))}
+          <span className="on" />
+        </div>
+        <span className="qz-own-k">
+          <EditIcon size={18} /> سؤالك إنت
+        </span>
+        <h2 className="qz-q">{compose}</h2>
+        <label className="qz-own-field">
+          <span>سؤالك</span>
+          <textarea
+            className="textarea"
+            rows={3}
+            maxLength={500}
+            value={draft.prompt}
+            placeholder="مثلًا: ما إعراب كلمة «...» في جملة ...؟"
+            onChange={(e) => edit({ prompt: e.target.value })}
+            autoFocus
+          />
+        </label>
+        <fieldset className="qz-own-opts">
+          <legend>الاختيارات، وعلّم على الإجابة الصح</legend>
+          {draft.options.map((o, i) => (
+            <div key={i} className={`qz-own-opt${draft.correct === i ? ' on' : ''}`}>
+              <label className="qz-own-pick" title="دي الإجابة الصح">
+                <input type="radio" name="own-correct" checked={draft.correct === i} onChange={() => edit({ correct: i })} />
+                <span className="k">{OPTION_LETTERS[i]}</span>
+                <span className="visually-hidden">الإجابة الصح</span>
+              </label>
+              <input className="input" maxLength={200} value={o} placeholder={`الاختيار ${OPTION_LETTERS[i]}`} onChange={(e) => setOption(i, e.target.value)} aria-label={`الاختيار ${OPTION_LETTERS[i]}`} />
+              {draft.correct === i && <CheckIcon className="mark" size={20} />}
+            </div>
+          ))}
+        </fieldset>
+        <label className="qz-own-field">
+          <span>
+            ليه دي الإجابة الصح؟ <small className="muted">(اختياري)</small>
+          </span>
+          <textarea className="textarea" rows={2} maxLength={600} value={draft.why} onChange={(e) => edit({ why: e.target.value })} />
+        </label>
+        {draftError && (
+          <div className="form-error" role="alert">
+            {draftError}
+          </div>
+        )}
+        <button type="button" className="btn btn-gold btn-lg qz-next" onClick={handIn}>
+          {preview ? 'شوف النتيجة' : 'سلّم الامتحان'} <ChevronEnd size={18} />
+        </button>
       </div>
     );
   }
@@ -338,10 +465,13 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
   }
 
   const results = round.map((r, i) => ({ ...r, choice: picks[i] ?? null }));
-  const correct = results.filter((r) => r.choice === r.q.correct).length;
-  const timedOut = results.filter((r) => r.choice === null).length;
-  const wrong = results.length - correct - timedOut;
-  const p = percent(correct, results.length);
+  const mcqCorrect = results.filter((r) => r.choice === r.q.correct).length;
+  const correct = mcqCorrect + (composed ? 1 : 0);
+  const outOf = results.length + (compose ? 1 : 0);
+  const ownLate = Boolean(compose) && !composed;
+  const timedOut = results.filter((r) => r.choice === null).length + (ownLate ? 1 : 0);
+  const wrong = outOf - correct - timedOut;
+  const p = percent(correct, outOf);
   const problems = new Map<string, number>();
   for (const r of results) {
     const prob = pickProblem(r.q, r.choice);
@@ -352,16 +482,16 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
 
   return (
     <div ref={cardRef} className="qz-card qz-result a-fadeup">
-      {correct === results.length && <Confetti />}
+      {correct === outOf && <Confetti />}
       <div className="qz-ring" style={{ '--p': p } as CSSProperties}>
         <div>
           <b>
-            {num(correct)}/{num(results.length)}
+            {num(correct)}/{num(outOf)}
           </b>
           <small>{num(p)}٪</small>
         </div>
       </div>
-      <h2 className="qz-msg">{verdictFor(correct, results.length, contest)}</h2>
+      <h2 className="qz-msg">{verdictFor(correct, outOf, contest)}</h2>
       <div className="qz-kpis">
         <span className="ok">
           <b>{num(correct)}</b> صح
@@ -383,7 +513,7 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
             <button
               type="button"
               className="btn btn-ink btn-sm"
-              onClick={() => void submit(results.map((r) => ({ id: r.q.id, choice: r.choice })), Date.now() - startedAt.current)}
+              onClick={() => void submit(results.map((r) => ({ id: r.q.id, choice: r.choice })), mcqMs.current, composed)}
             >
               حاول تحفظ تاني
             </button>
@@ -446,10 +576,52 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
               </li>
             );
           })}
+          {ownLate && (
+            <li className="bad qz-rv-own">
+              <span className="qz-rv-ic">
+                <ClockIcon size={16} />
+              </span>
+              <div>
+                <p className="qz-rv-q">سؤالك: الوقت خلص قبل ما تكمّله، فاتسلّم الامتحان من غيره.</p>
+              </div>
+            </li>
+          )}
+          {composed && (
+            <li className="ok qz-rv-own">
+              <span className="qz-rv-ic">
+                <EditIcon size={16} />
+              </span>
+              <div>
+                <p className="qz-rv-q">سؤالك: {composed.prompt}</p>
+                <ul className="qz-rv-opts">
+                  {composed.options.map((o, i) => (
+                    <li key={i} className={i === composed.correct ? 'ok' : undefined}>
+                      ({OPTION_LETTERS[i]}) {o}
+                      {i === composed.correct && <CheckIcon size={14} />}
+                    </li>
+                  ))}
+                </ul>
+                {composed.why && <p className="qz-why ok">{composed.why}</p>}
+              </div>
+            </li>
+          )}
         </ol>
       </details>
 
-      {!preview && (
+      {contest && (preview || save?.saved) && (
+        <ResultCard
+          data={{
+            title: heading,
+            name: player?.name || 'اسمك هنا',
+            grade: player?.grade,
+            score: correct,
+            max: outOf,
+            composed: composed?.prompt,
+          }}
+        />
+      )}
+
+      {!preview && !contest && (
         <div className="qz-fb">
           <FacebookIcon size={34} />
           <div>
@@ -474,7 +646,7 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
           </Link>
         )}
         {!preview && (
-          <ShareButton text={`جبت ${num(correct)}/${num(results.length)} في ${contest ? `مسابقة «${heading}»` : 'تحدي «ع السريع»'} مع تيم حمثلاح`} label="شارك نتيجتك" />
+          <ShareButton text={`جبت ${num(correct)}/${num(outOf)} في ${contest ? `مسابقة «${heading}»` : 'تحدي «ع السريع»'} مع تيم حمثلاح`} label="شارك نتيجتك" />
         )}
         {onClose && (
           <button type="button" className="btn btn-ghost" onClick={onClose}>

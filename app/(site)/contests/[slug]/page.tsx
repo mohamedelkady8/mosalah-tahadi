@@ -7,10 +7,12 @@ import type { PlayableGame } from '@/components/games/types';
 import { Challenge } from '@/components/hub/Challenge';
 import { ContestRanking } from '@/components/hub/ContestRanking';
 import { Countdown } from '@/components/hub/Countdown';
+import { ResultCard } from '@/components/hub/ResultCard';
 import { SitePage } from '@/components/site/SiteHeader';
 import { CalendarIcon, CheckIcon, ClockIcon, EditIcon, FacebookIcon, GiftIcon, TrophyIcon } from '@/components/ui/icons';
 import { getCatalog, gradeName, requireSession } from '@/lib/data';
 import { durationText, formatWhen, num } from '@/lib/format';
+import { composedOf } from '@/lib/games/defs/mcq';
 import { itemsLabel } from '@/lib/games/registry';
 import { isGameType } from '@/lib/games/types';
 import { contestRanking, firstAttempts, type ContestCard } from '@/lib/hub';
@@ -109,6 +111,19 @@ export default async function ContestPage({ params, searchParams }: { params: Pa
   const myRank = ranking.find((r) => r.user_id === profile.id);
   const grade = gradeName(catalog, profile.grade_id);
   const doneHref = `/contests/${slug}?done=1`;
+  const player = { name: profile.full_name, grade };
+  let myComposed: string | null = null;
+  if (my && game.type === 'mcq') {
+    const { data: own } = await supabase
+      .from('attempts')
+      .select('answers')
+      .eq('game_id', game.id)
+      .eq('user_id', profile.id)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    myComposed = composedOf(own?.answers)?.prompt ?? null;
+  }
 
   if (!isAdmin && phase === 'live' && !my) {
     return (
@@ -123,6 +138,7 @@ export default async function ContestPage({ params, searchParams }: { params: Pa
               dateLabel={`بتقفل ${formatWhen(game.ends_at!)}`}
               prize={game.prize}
               doneHref={doneHref}
+              player={player}
               extra={
                 <p className="qz-ends">
                   <ClockIcon size={16} /> <Countdown to={game.ends_at!} inline prefix="المسابقة بتقفل بعد" />
@@ -182,6 +198,19 @@ export default async function ContestPage({ params, searchParams }: { params: Pa
             </p>
           ) : (
             <p className="muted">المسابقة خلصت، وده ترتيبك النهائي.</p>
+          )}
+          {game.type === 'mcq' && (
+            <ResultCard
+              data={{
+                title: game.title,
+                name: profile.full_name,
+                grade,
+                score: my.score,
+                max: my.max_score,
+                rank: phase === 'ended' ? (myRank?.rank ?? null) : null,
+                composed: myComposed,
+              }}
+            />
           )}
         </div>
       )}

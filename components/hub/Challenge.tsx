@@ -12,6 +12,7 @@ import { clock, countLabel, num, percent, secondsText } from '@/lib/format';
 import { mcqContent, pickProblem, type ComposedQuestion, type McqQuestion } from '@/lib/games/defs/mcq';
 import { shuffle } from '@/lib/games/random';
 import { parseSettings } from '@/lib/games/settings';
+import { hasTransparency } from '@/lib/images';
 import { FACEBOOK_GROUP } from '@/lib/sections';
 import { nearFull, ResultCard } from './ResultCard';
 import { ShareButton } from './ShareButton';
@@ -109,8 +110,17 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
 
   /** A squarish cover is a logo: show all of it instead of cropping it into a banner. */
   function fitCover(img: HTMLImageElement | null) {
-    if (img?.complete && img.naturalWidth) setCoverIsLogo(img.naturalWidth < img.naturalHeight * 1.4);
+    if (img?.complete && img.naturalWidth && img.naturalWidth < img.naturalHeight * 1.4) setCoverIsLogo(true);
   }
+
+  useEffect(() => {
+    if (!game.cover_url) return;
+    let alive = true;
+    void hasTransparency(game.cover_url).then((yes) => alive && yes && setCoverIsLogo(true));
+    return () => {
+      alive = false;
+    };
+  }, [game.cover_url]);
 
   function scrollTop() {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -229,7 +239,7 @@ export function Challenge({ game, variant, preview = false, heading, audience, d
     return (
       <div ref={cardRef} className={`qz-card qz-intro a-fadeup${contest ? ' is-contest' : ''}`}>
         {preview && <div className="gm-banner">{contest ? 'معاينة: جرّبها كأنك طالب، النتيجة مش هتتحفظ' : 'معاينة: جرّبه كأنك طالب، النتيجة مش هتتحفظ'}</div>}
-        <div className="qz-hero" aria-hidden="true">
+        <div className={`qz-hero${coverIsLogo ? ' is-logo' : ''}`} aria-hidden="true">
           {game.cover_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={game.cover_url} alt="" className={`qz-cover${coverIsLogo ? ' is-logo' : ''}`} ref={fitCover} onLoad={(e) => fitCover(e.currentTarget)} />
